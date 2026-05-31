@@ -1,0 +1,2804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3c4e3d"/>
+    <title>Mzansi Fly Ghillie v17.7 (Final Logic Hardening)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Roboto+Slab:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Dexie for Local Storage -->
+    <script src="https://unpkg.com/dexie@3/dist/dexie.js"></script>
+    <!-- jsPDF and chart.js for Analytics and Reporting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        // Initialize local database for logs and sessions
+        const db = new Dexie("MzansiFlyGuideDB");
+        db.version(4).stores({
+            sessions: 'id',
+            logs: '++id, species, createdAt, fly, weatherConditions, conditions.waterTemperature, conditions.waterClarity, conditions.timeOfDay, conditions.pressureTrend',
+        });
+    </script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/src/style.css">
+
+</head>
+<body class="text-slate-800 selection:bg-[var(--neon-green)] selection:text-black antialiased">
+
+    <div id="app-container" class="max-w-3xl mx-auto p-4 md:p-8 min-h-screen">
+        <header class="text-center mb-8 relative">
+             <div class="mb-6 flex justify-center">
+                 <img src="/fly-banner.png" alt="Premium Fly Patterns" class="w-full max-w-sm rounded-[1.5rem] shadow-2xl border border-[var(--glass-border)] opacity-90 hover:opacity-100 transition-opacity object-cover h-48">
+             </div>
+             <div>
+                 <h1 class="text-4xl md:text-5xl font-bold text-black relative z-10" style="color: var(--text-primary);">Mzansi Fly Ghillie</h1>
+                 <p class="text-lg mt-2 relative z-10" style="font-family: var(--font-body); color: var(--text-primary);">Definitive Strategy & Scientific Calibration</p>
+                 <div class="mt-4 flex justify-center space-x-4">
+                     <button id="settingsButton" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">Settings</button>
+                     <button id="handbookButton" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-lg">Handbook</button>
+                     <button id="analyticsButton" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-2 px-4 rounded-lg">Analytics</button>
+                 </div>
+             </div>
+        
+        <button onclick="document.getElementById('fishIdModal').classList.remove('hidden')" class="bg-gray-800 border border-gray-600 hover:bg-gray-700 text-xs font-bold py-1.5 px-3 rounded-full transition-colors flex items-center gap-2">
+            <span>🔍</span> Fish ID
+        </button>
+    </header>
+
+        <main class="flex flex-col gap-8">
+            <div class="space-y-6">
+                <!-- 1. TARGET SPECIES CARD -->
+                <div class="control-panel-card p-6 md:p-8 rounded-xl">
+                    <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">1. Select Target</h2>
+                    <form id="fishing-form" class="space-y-4">
+                        <fieldset>
+                            <div class="input-group">
+                                <label for="speciesSearch" class="block text-sm font-semibold mb-2">Search Species</label>
+                                <input type="text" id="speciesSearch" placeholder="e.g., Yellowfish, Kob, Trout" class="w-full p-2.5 rounded-lg">
+                                <input type="hidden" id="targetSpecies" value="">
+                            </div>
+                            <div id="speciesChecklistContainer" class="max-h-64 overflow-y-auto p-2 border border-[var(--border-color)] rounded-lg flex flex-col gap-2">
+                                <!-- Species buttons populated by JS -->
+                            </div>
+                        </fieldset>
+                        <fieldset class="pt-4 border-t border-[var(--border-color)]">
+                             <div class="input-group col-span-1 md:col-span-2"><label for="saDestination" class="block text-sm font-semibold mb-2">2. Select Destination Zone</label><select id="saDestination" class="w-full p-2.5 rounded-lg"></select></div>
+                        </fieldset>
+                    </form>
+                </div>
+
+                <!-- 2. CONDITIONS AND FLOW CARD -->
+                <div class="control-panel-card p-6 md:p-8 rounded-xl">
+                    <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">3. Set Conditions & Flow</h2>
+                    <form id="secondary-form" class="space-y-6">
+                            <fieldset>
+                                <legend class="text-lg font-semibold text-slate-700 mb-4">A. Primary Inputs</legend>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="input-group"><label for="season" class="block text-sm font-semibold mb-2">Season</label><select id="season" class="w-full p-2.5 rounded-lg"><option>Spring</option><option>Summer</option><option>Autumn</option><option>Winter</option></select></div>
+                                    <div class="input-group"><label for="timeOfDay" class="block text-sm font-semibold mb-2">Time of Day</label><select id="timeOfDay" class="w-full p-2.5 rounded-lg"><option value="Morning">Morning (05:00-09:00)</option><option value="Midday">Midday (09:00-15:00)</option><option value="Afternoon">Afternoon (15:00-18:00)</option><option value="Evening">Evening (18:00-21:00)</option><option value="Night">Night (21:00-05:00)</option></select></div>
+                                    <div class="input-group col-span-1 md:col-span-2 flex items-center justify-between"><label for="waterTemperature" class="block text-sm font-semibold">Water Temp (°C)</label><button type="button" id="getDamTempLink" class="text-xs text-blue-500 hover:underline hidden">Get Dam Temp</button><button type="button" id="getSeaTempLink" class="text-xs text-blue-500 hover:underline hidden">Get Sea Temp</button><input type="text" id="waterTemperature" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="e.g., 16.5" required class="w-2/3 p-2.5 rounded-lg"></div>
+                                    <div class="input-group col-span-1 md:col-span-2"><label for="foodSource" class="block text-sm font-semibold mb-2">Observed Food Source (Override Hatch)</label><select id="foodSource" class="w-full p-2.5 rounded-lg"><option value="None">None Observed - Use Seasonal Hatch</option><optgroup label="Freshwater Insects"><option>Mayflies</option><option>Caddis</option><option>Midges</option><option>Terrestrials</option><option>Dragonflies/Damsels</option></optgroup><optgroup label="Freshwater Prey"><option>Freshwater Baitfish</option><option>Crayfish/Crabs</option><option>Tilapia Fry / Baitfish</option></optgroup><optgroup label="Saltwater Prey"><option>General Coastal Baitfish</option><option>Mullet</option><option>Crabs</option><option>Shrimp/Prawns</option><option>Sardines</option></optgroup></select></div>
+                                </div>
+                            </fieldset>
+
+                            <fieldset>
+                                <legend class="text-lg font-semibold text-slate-700 mb-4">B. Environment & Pressure</legend>
+                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 gap-y-6">
+                                     
+                                    <div class="input-group">
+                                        <label for="laneStrength" class="block text-sm font-semibold mb-2">Wind/Current Lane Strength: <span id="laneStrengthValue">Moderate</span></label>
+                                        <input type="range" id="laneStrength" min="0" max="10" value="5" class="w-full">
+                                    </div>
+                                    <div class="input-group"><label for="waterClarity" class="block text-sm font-semibold mb-2">Water Clarity: <span id="waterClarityValue">Stained</span></label><input type="range" id="waterClarity" min="0" max="9" value="5" class="w-full"></div>
+                                     <div class="input-group"><label for="fishingPressure" class="block text-sm font-semibold mb-2">Fishing Pressure: <span id="fishingPressureValue">Moderate</span></label><input type="range" id="fishingPressure" min="0" max="10" value="5" class="w-full"></div>
+                                     <div class="input-group"><label for="weatherConditions" class="block text-sm font-semibold mb-2">Weather</label><select id="weatherConditions" class="w-full p-2.5 rounded-lg"><option>Sunny & Clear</option><option>Overcast</option><option>Light Rain/Drizzle</option><option>Heavy Rain / Runoff</option><option>Windy</option></select></div>
+                                     <div class="input-group"><label for="pressureTrend" class="block text-sm font-semibold mb-2">Pressure Trend</label><select id="pressureTrend" class="w-full p-2.5 rounded-lg"><option>Stable</option><option>Falling</option><option>Rising</option></select></div>
+                                  </div>
+                            </fieldset>
+
+                            <fieldset id="dynamic-flow-fieldset">
+                                 <legend class="text-lg font-semibold text-slate-700 mb-4">C. Dynamic Flow (Tide / River)</legend>
+                                 <div id="tideInputContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 col-span-full hidden">
+                                      <div class="input-group"><label for="tide" class="block text-sm font-semibold mb-2">Tide / Current</label><select id="tide" class="w-full p-2.5 rounded-lg"><option>Moving Current</option><option>Slack Current</option></select></div>
+                                      <div class="input-group"><label for="moonPhase" class="block text-sm font-semibold mb-2">Moon Phase</label><select id="moonPhase" class="w-full p-2.5 rounded-lg"><option>New Moon</option><option>First Quarter</option><option>Full Moon</option><option>Third Quarter</option></select></div>
+                                 </div>
+                                 <div id="riverLevelGroup" class="input-group col-span-full hidden"><label for="riverWaterLevel" class="block text-sm font-semibold mb-2">River Water Level</label><select id="riverWaterLevel" class="w-full p-2.5 rounded-lg"><option value="Normal">Normal</option><option value="Low">Low / Clear</option><option value="High">High / Turbid / Flood</option></select></div>
+                                 <div class="mt-4 pt-4 border-t border-[var(--border-color)]">
+                                     <button type="button" id="getLiveDataButton" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">Get Live Tide/Pressure Data</button>
+                                 </div>
+                            </fieldset>
+                    </form>
+                    <div class="mt-8 pt-6 border-t border-[var(--border-color)] space-y-4">
+                        <div id="validation-message-area" class="text-center text-red-700 font-semibold hidden p-2 h-6"></div>
+                        <button id="generateStrategyButton" class="w-full text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center space-x-3" style="background-color: var(--accent-color); hover:background-color: var(--accent-hover);">
+                            <span id="buttonText">Generate Strategy</span>
+                            <div id="loadingSpinner" class="spinner hidden"></div>
+                        </button>
+                        <button id="chatButton" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-lg">Chat with Ghillie AI</button>
+                        <div class="flex space-x-4">
+                            <button id="saveSessionButton" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">Save</button>
+                            <button id="loadSessionButton" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg">Load</button>
+                            <button id="clearAllDataButton" class="w-full bg-red-700 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg">Clear All Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="output-section" class="space-y-6">
+                <!-- Initial Intelligence Card -->
+                <div id="initialIntelligenceCard" class="glass-panel p-6 rounded-2xl mb-8 hidden">
+                    <h3 class="text-xl font-bold text-[var(--neon-green)] mb-3 flex items-center gap-2"><span>📡</span> Proactive Field Intelligence</h3>
+                    <div id="output-initial-intelligence" class="text-slate-300 leading-relaxed text-sm"></div>
+                </div>
+
+                <!-- Long Term Planning Card -->
+                <div id="planningOutputCard" class="glass-panel p-6 rounded-2xl mb-8 hidden">
+                    <h3 class="text-xl font-bold text-sky-400 mb-3 flex items-center gap-2"><span>📅</span> Long-Term Seasonal Outlook</h3>
+                    <div id="output-planning" class="text-slate-300 leading-relaxed text-sm"></div>
+                </div>
+                
+                <div class="strategy-card p-6 rounded-xl text-center">
+                    <h2 id="strategy-title" class="text-3xl font-bold text-black">Strategy Briefing</h2>
+                    <div id="strategy-generated-notification" class="text-center text-green-700 font-semibold hidden p-2">Strategy Generated. Scroll for details.</div>
+                    <div id="strategy-metrics" class="mt-2 hidden">
+                        <p class="text-2xl font-semibold" id="strategy-rating"></p>
+                        <button id="whyButton" class="text-xs text-blue-600 hover:underline mt-1">(Why this rating?)</button>
+                        <div id="daily-activity-bar-container" class="mt-4 px-4">
+                            <div class="text-sm text-slate-500 mb-1">Predicted Daily Activity</div>
+                            <div id="daily-activity-bar" class="daily-activity-bar"></div>
+                            <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                <span>Dawn</span><span>Midday</span><span>Dusk</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- AI Feature: Image Analysis -->
+                <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">🗺️</span> AI Spot Analysis</summary>
+                        <div class="space-y-4">
+                            <p class="text-sm text-slate-600">Upload an aerial photo or map screenshot of your spot. The Ghillie AI will analyze the structure (channels, rip lines, weed beds) and prioritize the best fishing zones based on your current inputs.</p>
+                            <div class="flex items-center space-x-4">
+                                <input type="file" id="aerialImageInput" accept="image/*" class="w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300">
+                                <button id="analyzeImageButton" class="bg-teal-600 hover:bg-teal-500 text-white font-bold py-2 px-4 rounded-lg">Analyze Image</button>
+                            </div>
+                            <div id="analysisOutput" class="p-4 border border-gray-200 rounded-lg bg-gray-50 text-slate-700">Awaiting image and strategy generation...</div>
+                        </div>
+                    </details>
+                </div>
+                <!-- 5-CATEGORY OUTPUT STRUCTURE -->
+                <div id="playbook-section" class="strategy-card p-6 rounded-xl hidden">
+                     <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">🧠</span> Tactical Playbook</summary>
+                        <div id="output-playbook" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text"></div>
+                    </details>
+                </div>
+                <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">📊</span> Situational Analysis</summary>
+                        <div id="output-analysis" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text">Strategy will appear here.</div>
+                    </details>
+                </div>
+                <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">📍</span> Where to Fish (Location)</summary>
+                        <div id="output-location" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text"></div>
+                    </details>
+                </div>
+                <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">🎣</span> What to Use (Gear & Flies)</summary>
+                        <div id="output-gear" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text"></div>
+                        <div id="igfa-section" class="mt-6 pt-6 border-t border-[var(--border-color)] hidden">
+                            <h4 class="font-bold text-sky-400 mb-2">⚖️ IGFA Compliant Gear (C&R)</h4>
+                            <div id="output-igfa" class="text-sm text-slate-300"></div>
+                        </div>
+                    </details>
+                </div>
+                 <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">🌊</span> How to Fish (Technique)</summary>
+                        <div id="output-technique" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text"></div>
+                    </details>
+                </div>
+                <div class="strategy-card p-6 rounded-xl">
+                    <details class="accordion-item" open>
+                        <summary class="text-2xl font-semibold mb-4 flex items-center cursor-pointer"><span class="text-3xl mr-3">⭐</span> Field Intelligence / Conservation</summary>
+                        <div id="output-intelligence" class="strategy-output text-slate-700 leading-relaxed whitespace-pre-wrap placeholder-text"></div>
+                    </details>
+                </div>
+                <div id="post-strategy-buttons" class="text-center flex space-x-4 hidden">
+                    <button id="logCatchButton" class="bg-green-600 hover:bg-green-500 text-white font-bold py-2 px-4 rounded-lg">Log Catch</button>
+                    <button id="generateReportButton" class="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-4 rounded-lg">Generate PDF Report</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Settings Modal (API Key Input) -->
+    <div id="settingsModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-md mx-auto">
+            <div class="flex justify-between items-center">
+                <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">AI Configuration</h2>
+                <button id="closeSettingsModal" class="mb-6 pb-4 text-3xl font-bold hover:text-red-500">&times;</button>
+            </div>
+            <form id="apiKeyForm" class="space-y-4">
+                <p class="text-sm text-slate-700">Enter your Gemini API Key here to enable the **AI Chatbot** and **Spot Analysis**. Your key is stored locally on this device.</p>
+                <div class="input-group">
+                    <label for="geminiApiKeyInput" class="block text-sm font-semibold mb-2">Gemini API Key</label>
+                    <input type="password" id="geminiApiKeyInput" placeholder="Enter your key (e.g., AIza...)" class="w-full p-2.5 rounded-lg" autocomplete="off">
+                </div>
+                <div id="apiKeyStatus" class="text-center text-sm font-medium pt-2">API Key status will be shown here.</div>
+                <div class="flex justify-end space-x-4 pt-4">
+                    <button type="button" id="clearApiKeyButton" class="bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-4 rounded-lg">Clear Key</button>
+                    <button type="submit" id="saveApiKeyButton" class="text-white font-bold py-2 px-4 rounded-lg" style="background-color: var(--accent-color); hover:background-color: var(--accent-hover);">Save Key</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modals (Unchanged from v16.8) -->
+    <!-- Log Catch Modal -->
+    <div id="logCatchModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-lg mx-auto">
+            <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">Log Your Catch</h2>
+            <form id="log-catch-form" class="space-y-4">
+                <div class="input-group"><label for="logSpecies" class="block text-sm font-semibold mb-2">Species</label><input type="text" id="logSpecies" readonly class="w-full p-2.5 rounded-lg bg-gray-200 cursor-not-allowed"></div>
+                <div class="input-group"><label for="logLength" class="block text-sm font-semibold mb-2">Length (cm)</label><input type="number" id="logLength" placeholder="e.g., 55" class="w-full p-2.5 rounded-lg"></div>
+                <div class="input-group"><label for="logFly" class="block text-sm font-semibold mb-2">Successful Fly</label><input type="text" id="logFly" placeholder="e.g., GRHE #16" class="w-full p-2.5 rounded-lg"></div>
+                <div class="input-group"><label for="logNotes" class="block text-sm font-semibold mb-2">Notes</label><textarea id="logNotes" rows="3" placeholder="e.g., Caught in the tail-out of the pool." class="w-full p-2.5 rounded-lg"></textarea></div>
+                <div class="flex justify-end space-x-4 pt-4">
+                    <button type="button" id="cancelLogButton" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg">Cancel</button>
+                    <button type="submit" id="saveLogButton" class="text-white font-bold py-2 px-4 rounded-lg" style="background-color: var(--accent-color); hover:background-color: var(--accent-hover);">Save Log</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Why Rating Modal -->
+    <div id="whyModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-xl mx-auto">
+            <div class="flex justify-between items-center">
+                <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">Strategy Outlook Breakdown</h2>
+                <button id="closeWhyButton" class="mb-6 pb-4 text-3xl font-bold hover:text-red-500">&times;</button>
+            </div>
+            <p class="text-sm text-slate-700 mb-4">The Outlook Score is a weighted calculation. Here are the specific factors that contributed to your score:</p>
+            <div id="whyContent" class="space-y-4 text-slate-700">
+                <!-- Content populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Fly Image/Link Modal -->
+    <div id="flyModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-md mx-auto">
+            <div class="flex justify-between items-center">
+                <h2 id="flyModalTitle" class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">Fly Tie: [Fly Name]</h2>
+                <button id="closeFlyModal" class="mb-6 pb-4 text-3xl font-bold hover:text-red-500">&times;</button>
+            </div>
+            <p class="text-sm text-slate-700 mb-4">The fly link is a dynamic search to help you tie or find the pattern recommended for this strategy.</p>
+            <a id="flyYoutubeLink" href="#" target="_blank" class="w-full text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center space-x-3" style="background-color: var(--accent-color); hover:background-color: var(--accent-hover);">
+                <span>Search YouTube for Tying Instructions</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Analytics Modal -->
+    
+    <div id="analyticsModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-4xl mx-auto max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6 border-b border-[var(--glass-border)] pb-4">
+                <h2 class="text-3xl font-bold text-white">Hatch Charts & Analytics</h2>
+                <button id="closeAnalyticsModal" class="text-3xl font-bold hover:text-red-500 text-white">&times;</button>
+            </div>
+            
+            <div class="flex gap-4 mb-4 border-b border-[var(--glass-border)] pb-2" id="analyticsTabs">
+                <button id="tabActivity" class="px-4 py-2 text-[var(--neon-green)] font-bold border-b-2 border-[var(--neon-green)]">Time of Day Activity</button>
+                <button id="tabHatch" class="px-4 py-2 text-gray-400 font-bold hover:text-white">FOSAF Hatch Charts</button>
+            </div>
+
+            <div id="analytics-content" class="text-white mt-4">
+                <!-- Time of Day Chart -->
+                <div id="activityGraphContainer" class="chart-container block">
+                    <h3 class="text-xl font-semibold mb-4 text-white">Optimal Feeding Windows</h3>
+                    <div class="relative h-64 w-full bg-[var(--glass-bg)] border border-[var(--glass-border)] rounded-lg p-2">
+                        <canvas id="timeOfDayChart"></canvas>
+                    </div>
+                    <p class="text-sm text-gray-300 mt-4 text-center">Data modeled from species metabolic rhythms and FOSAF feeding guidelines.</p>
+                </div>
+
+                <!-- Hatch Charts -->
+                <div id="destHatchContainer" class="chart-container hidden">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+                        <h3 class="text-xl font-semibold text-white">Seasonal Insect Activity</h3>
+                        <select id="hatchDestinationSelect" class="p-2 rounded bg-gray-800 text-white border border-gray-600">
+                            <option value="Dullstroom Dams">Dullstroom Dams</option>
+                            <option value="Drakensberg Streams">Drakensberg Streams</option>
+                            <option value="Vaal River">Vaal River</option>
+                            <option value="Western Cape Streams">Western Cape Streams</option>
+                        </select>
+                    </div>
+                    <div id="standaloneHatchRender" class="w-full p-4 rounded border border-[var(--glass-border)]" style="background: rgba(0,0,0,0.3);">
+                        <!-- Chart injected here by JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="handbookModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-4xl mx-auto overflow-y-auto max-h-[90vh]">
+            <div class="flex justify-between items-center">
+                <h2 class="text-3xl font-bold text-black mb-6 border-b border-[var(--border-color)] pb-4">The Mzansi Fly Ghillie Handbook</h2>
+                <button id="closeHandbookButton" class="mb-6 pb-4 text-3xl font-bold hover:text-red-500">&times;</button>
+            </div>
+            <div id="handbookContent" class="space-y-6 text-slate-700">
+                <!-- Content populated by JS at startup -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Ghillie Chat Modal -->
+    <div id="chatModal" class="fixed inset-0 z-50 items-center justify-center hidden modal">
+        <div class="modal-content p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-lg mx-auto flex flex-col h-3/4 max-h-[90vh]">
+            <h2 class="text-3xl font-bold text-black mb-4 border-b border-[var(--border-color)] pb-4">Chat with Ghillie AI</h2>
+            <div id="chatOutput" class="flex-grow overflow-y-auto mb-4 p-3 border border-gray-200 rounded-lg bg-gray-50 flex flex-col">
+                <div class="ai-message chat-message">Welcome! I am the Mzansi Fly Ghillie AI. Ask me about your strategy, tackle, or local conservation issues.</div>
+            </div>
+            <form id="chatForm" class="flex space-x-3">
+                <input type="text" id="chatInput" placeholder="Ask a question..." class="w-full p-3 rounded-lg border border-gray-300">
+                <button type="submit" id="chatSubmitButton" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-6 rounded-lg flex items-center justify-center space-x-2">
+                    <span id="chatSubmitText">Send</span>
+                    <div id="chatSpinner" class="spinner hidden"></div>
+                </button>
+            </form>
+            <p class="text-xs text-red-500 mt-2">Note: AI features require a functional API key for full capability.</p>
+        </div>
+    </div>
+
+    <!-- Database JSON -->
+    <script type="application/json" id="speciesDatabase">
+[
+    {
+        "name": "Bass (Largemouth/Smallmouth)",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                20,
+                28
+            ],
+            "stress": 30,
+            "slow": 18
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "topwater": [
+                {
+                    "name": "Poppers",
+                    "tags": [
+                        "topwater",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Gurglers",
+                    "tags": [
+                        "topwater",
+                        "attractor"
+                    ]
+                }
+            ],
+            "subsurface": [
+                {
+                    "name": "Clouser Minnows",
+                    "tags": [
+                        "baitfish",
+                        "subsurface"
+                    ]
+                },
+                {
+                    "name": "Woolly Buggers",
+                    "tags": [
+                        "baitfish",
+                        "subsurface"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "6-8wt",
+            "leader_tippet": "7-9ft leader with an 8-15lb tippet.",
+            "presentation": {
+                "Dam/Stillwater": {
+                    "text": "Cast tight to structure and use an erratic strip-pause retrieve. Let subsurface flies sink before retrieving."
+                },
+                "River": {
+                    "text": "Target current breaks and seams, retrieving aggressively across the current."
+                }
+            }
+        },
+        "depth": {
+            "Dam/Stillwater": {
+                "optimal": "Near submerged cover (1-5ft)",
+                "cold": "Ledges and deep timber (10ft+)"
+            }
+        },
+        "destinations": [
+            "Western Cape Dams",
+            "KZN Midlands Dams",
+            "Private Farm Dams",
+            "Clanwilliam Dam"
+        ],
+        "habitat_locators": {
+            "Dam/Stillwater": [
+                "Edges of weed beds",
+                "Around submerged timber, stumps, and rock piles",
+                "Points and drop-offs"
+            ]
+        },
+        "pro_tips": [
+            "Bass are ambush predators that relate heavily to structure. The tighter your cast is to cover, the higher your chance of a strike."
+        ],
+        "primary_forage": [
+            "Freshwater Baitfish",
+            "Dragonflies/Damsels"
+        ],
+        "retrieves": {
+            "topwater": {
+                "description": "Loud, aggressive strips followed by a long pause."
+            },
+            "subsurface": {
+                "description": "Fast, erratic strips with short pauses (strip-pause method)."
+            }
+        },
+        "igfa": {
+            "rod": "6-10wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Recommended)."
+        }
+    },
+    {
+        "name": "Sharptooth Catfish (Barbel)",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                20,
+                30
+            ],
+            "stress": 32,
+            "slow": 18
+        },
+        "light": {
+            "prime": [
+                "Evening",
+                "Night",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling"
+        },
+        "flies": {
+            "streamers": [
+                {
+                    "name": "Large Black Woolly Bugger #2-2/0",
+                    "tags": [
+                        "streamer",
+                        "attractor",
+                        "dark",
+                        "vibration"
+                    ]
+                },
+                {
+                    "name": "Dark Lefty's Deceiver",
+                    "tags": [
+                        "streamer",
+                        "baitfish",
+                        "dark"
+                    ]
+                }
+            ],
+            "topwater": [
+                {
+                    "name": "Frog Popper",
+                    "tags": [
+                        "topwater",
+                        "attractor",
+                        "noise"
+                    ]
+                },
+                {
+                    "name": "Mouse Fly",
+                    "tags": [
+                        "topwater",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "8-10wt",
+            "leader_tippet": "7-9ft leader with a heavy shock tippet (20-40lb fluorocarbon) to handle abrasive jaws.",
+            "presentation": {
+                "River": {
+                    "text": "Target the deepest holes, structure, and current seams on the retrieve. Use aggressive strips with large, noisy flies."
+                },
+                "Dam/Stillwater": {
+                    "text": "Fish slowly near submerged timber or actively strip loud topwater flies over shallow flats during low light."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Deep cover, near bottom (6ft+)",
+                "cold": "Bottom of pools."
+            },
+            "Dam/Stillwater": {
+                "optimal": "Near structure or surface during feeding (0-10ft)"
+            }
+        },
+        "destinations": [
+            "Vaal River",
+            "Orange River",
+            "Clanwilliam Dam",
+            "Komati River",
+            "Pongolapoort Dam (Jozini)",
+            "Various Dams",
+            "Private Farm Dams"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Deep undercut banks and logjams",
+                "Current seams behind rocks",
+                "Junctions of tributaries."
+            ],
+            "Dam/Stillwater": [
+                "Submerged timber and rock piles",
+                "Shallow edges when water is turbid or flooded."
+            ]
+        },
+        "pro_tips": [
+            "Sharptooth Catfish rely heavily on **vibration and smell**. Use large, dark flies with rubber legs or soft materials for maximum movement. A strip-strike is essential due to their bony mouths."
+        ],
+        "primary_forage": [
+            "Freshwater Baitfish",
+            "Tilapia Fry / Baitfish",
+            "Crayfish/Crabs"
+        ],
+        "retrieves": {
+            "streamers": {
+                "description": "Fast, aggressive strips with short pauses to mimic wounded or fleeing prey."
+            },
+            "topwater": {
+                "description": "Loud pops and gurgles to create maximum noise and commotion."
+            }
+        },
+        "igfa": {
+            "rod": "8-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release."
+        }
+    },
+    {
+        "name": "Blacktail (Bream)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                15,
+                22
+            ],
+            "stress": 24,
+            "slow": 13
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "moderate"
+        },
+        "flies": {
+            "crustaceans": [
+                {
+                    "name": "Small weighted nymphs",
+                    "tags": [
+                        "crustacean",
+                        "nymph",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Charley-style flies",
+                    "tags": [
+                        "crustacean",
+                        "subsurface"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "5-7wt",
+            "leader_tippet": "9ft leader with an 8-12lb tippet."
+        },
+        "destinations": [
+            "Western Cape Coast",
+            "Garden Route Estuaries",
+            "KZN Coast",
+            "Sodwana Bay (Jesser Point)"
+        ],
+        "habitat_locators": {
+            "Surf/Coast": [
+                "Rocky gullies",
+                "ledges, and wash zones. They are aggressive feeders in turbulent white water."
+            ]
+        },
+        "primary_forage": [
+            "Shrimp/Prawns",
+            "Crabs"
+        ],
+        "igfa": {
+            "rod": "5-8wt",
+            "tippet": "Max 12lb (6kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length."
+        }
+    },
+    {
+        "name": "Bronze Bream",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                16,
+                23
+            ],
+            "stress": 25,
+            "slow": 14
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Midday"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "moderate"
+        },
+        "flies": {
+            "crustaceans": [
+                {
+                    "name": "Red Bait Imitations",
+                    "tags": [
+                        "crustacean",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Small weighted shrimp",
+                    "tags": [
+                        "crustacean",
+                        "subsurface"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "6-8wt",
+            "leader_tippet": "9ft leader with 10-15lb tippet."
+        },
+        "destinations": [
+            "KZN Coast",
+            "Sodwana Bay (Jesser Point)",
+            "Transkei/Wild Coast"
+        ],
+        "habitat_locators": {
+            "Surf/Coast": [
+                "Rocky outcrops and gullies",
+                "Around kelp beds and exposed reef areas."
+            ]
+        },
+        "primary_forage": [
+            "Shrimp/Prawns",
+            "Crabs"
+        ],
+        "igfa": {
+            "rod": "6-8wt",
+            "tippet": "Max 16lb (8kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length."
+        }
+    },
+    {
+        "name": "Brown Trout",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                10,
+                18
+            ],
+            "stress": 20,
+            "slow": 8
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening",
+                "Overcast",
+                "Night"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "GRHE #16-20",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Pheasant Tail Nymph #16-20",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                }
+            ],
+            "streamers": [
+                {
+                    "name": "Large Woolly Buggers (black/olive)",
+                    "tags": [
+                        "streamer",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Sculpin patterns",
+                    "tags": [
+                        "streamer",
+                        "baitfish"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "3-5wt",
+            "leader_tippet": "9-15ft leader tapered to 3x-6x tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Focus on subtle nymphing tactics (Euro-nymphing or dry-dropper) to achieve a dead-drift near the bottom."
+                },
+                "Dam/Stillwater": {
+                    "text": "Fish streamers slowly near drop-offs and structure."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Near the bottom of deep pools and undercut banks (4ft+)",
+                "cold": "The deepest, slowest current breaks."
+            },
+            "Dam/Stillwater": {
+                "optimal": "Along the thermocline or drop-offs (5-15ft)"
+            }
+        },
+        "destinations": [
+            "Drakensberg Streams",
+            "Dullstroom Dams",
+            "Western Cape Streams",
+            "Eastern Cape Highlands",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Undercut banks, logjams, and deep, shaded pools. They prefer heavy cover."
+            ]
+        },
+        "pro_tips": [
+            "Brown Trout are highly predatory and secretive; focus on presentation in heavy cover."
+        ],
+        "primary_forage": [
+            "Mayflies",
+            "Caddis",
+            "Freshwater Baitfish"
+        ],
+        "retrieves": {
+            "nymph": {
+                "description": "Perfect dead drift with no drag."
+            },
+            "streamer": {
+                "description": "Slow, methodical strips with 5-10 second pauses in cold water."
+            }
+        },
+        "igfa": {
+            "rod": "3-6wt",
+            "tippet": "Max 10lb (5kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "Carp (Common/Mirror)",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                18,
+                28
+            ],
+            "stress": 32,
+            "slow": 15
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ],
+            "avoid": "None"
+        },
+        "pressure": {
+            "bite_trigger": "Falling"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "Dragonfly Nymph",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "San Juan Worm",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                }
+            ],
+            "other": [
+                {
+                    "name": "Bread Fly",
+                    "tags": [
+                        "surface",
+                        "imitation"
+                    ]
+                },
+                {
+                    "name": "Maize Fly",
+                    "tags": [
+                        "surface",
+                        "imitation"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "6-8wt",
+            "leader_tippet": "9ft leader with an 8-12lb tippet."
+        },
+        "destinations": [
+            "Vaal River",
+            "Orange River",
+            "Various Dams",
+            "Clanwilliam Dam",
+            "KZN Midlands Dams"
+        ],
+        "habitat_locators": {
+            "Dam/Stillwater": [
+                "Shallow, muddy-bottomed flats (look for 'muds' or tailing fish).",
+                "Around reed beds and vegetation."
+            ]
+        },
+        "pro_tips": [
+            "The sight of a tailing Carp is the ultimate trigger. Cast well beyond the fish and retrieve slowly into its feeding zone."
+        ],
+        "primary_forage": [
+            "Crayfish/Crabs",
+            "Midges"
+        ],
+        "igfa": {
+            "rod": "5-8wt",
+            "tippet": "Max 16lb (8kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release."
+        }
+    },
+    {
+        "name": "Dusky Kob",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                16,
+                22
+            ],
+            "stress": 24,
+            "slow": 14
+        },
+        "light": {
+            "prime": [
+                "Evening",
+                "Night"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "moderate"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Sponge Bob (Slider)",
+                    "tags": [
+                        "baitfish",
+                        "slider",
+                        "attractor",
+                        "dark"
+                    ]
+                },
+                {
+                    "name": "Clouser Minnow (Chartreuse/White)",
+                    "tags": [
+                        "baitfish",
+                        "attractor"
+                    ]
+                }
+            ],
+            "crustaceans": [
+                {
+                    "name": "Weighted crab patterns",
+                    "tags": [
+                        "crustacean",
+                        "deep",
+                        "dark"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "8-10wt",
+            "leader_tippet": "7ft leader with a 20lb class tippet.",
+            "presentation": {
+                "Estuary": {
+                    "text": "Target deep holes and channels. Allow the fly to sink fully and retrieve slowly near the bottom."
+                }
+            }
+        },
+        "depth": {
+            "Estuary": {
+                "optimal": "Mid-water column to bottom (6-15ft)",
+                "cold": "Bottom of the deepest channels (15ft+)"
+            },
+            "Surf/Coast": {
+                "optimal": "In the rip-current channel or the third gutter."
+            }
+        },
+        "destinations": [
+            "Garden Route Estuaries",
+            "Transkei/Wild Coast",
+            "Mpenjati Estuary (TOCE)",
+            "Durban Metropolitan (Harbour / Umhlanga)",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "Deeper holes and channels, especially on the outgoing tide.",
+                "Bridge pilings."
+            ]
+        },
+        "pro_tips": [
+            "Kob use their lateral line in dirty water. Use large, dark, and noisy flies (like a Sponge Bob Slider) to maximize vibration."
+        ],
+        "primary_forage": [
+            "General Coastal Baitfish",
+            "Crabs",
+            "Shrimp/Prawns"
+        ],
+        "retrieves": {
+            "baitfish": {
+                "description": "Slow, long strips with long pauses to imitate a sick or wounded baitfish."
+            },
+            "crustacean": {
+                "description": "Crawling retrieve with short, subtle twitches along the bottom."
+            }
+        },
+        "igfa": {
+            "rod": "8-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release."
+        }
+    },
+    {
+        "name": "Garrick (Leervis)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                18,
+                24
+            ],
+            "stress": 26,
+            "slow": 16
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "fast"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Leervis Deceiver #1/0-3/0",
+                    "tags": [
+                        "baitfish",
+                        "streamer",
+                        "high-velocity"
+                    ]
+                },
+                {
+                    "name": "Baitfish Brush Fly",
+                    "tags": [
+                        "baitfish",
+                        "high-velocity"
+                    ]
+                },
+                {
+                    "name": "NYAP/The Stella",
+                    "tags": [
+                        "topwater",
+                        "popper"
+                    ]
+                }
+            ],
+            "topwater": [
+                {
+                    "name": "NYAP/The Stella",
+                    "tags": [
+                        "topwater",
+                        "popper"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "9-10wt",
+            "leader_tippet": "9ft leader with a 20-30lb class tippet."
+        },
+        "destinations": [
+            "KZN Coast",
+            "Garden Route Estuaries",
+            "Mpenjati Estuary (TOCE)",
+            "Durban Metropolitan (Harbour / Umhlanga)",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "The mouth of the estuary during a pushing tide.",
+                "Narrow channels and drop-offs."
+            ]
+        },
+        "pro_tips": {
+            "Estuary": [
+                "**CONSERVATION ALERT:** This species is maximally exploited. **Mandatory 100% C&R is non-negotiable.** Never stop stripping if a fish is following.",
+                "Wary fish may require a longer fluorocarbon leader. Vary your retrieve speed."
+            ]
+        },
+        "primary_forage": [
+            "General Coastal Baitfish",
+            "Mullet"
+        ],
+        "igfa": {
+            "rod": "9-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (SA National Conservation Mandate)."
+        }
+    },
+    {
+        "name": "Giant Trevally (GT)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                22,
+                28
+            ],
+            "stress": 30,
+            "slow": 20
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "fast"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Squidro",
+                    "tags": [
+                        "baitfish",
+                        "large",
+                        "streamer"
+                    ]
+                },
+                {
+                    "name": "Perfezione",
+                    "tags": [
+                        "baitfish",
+                        "large",
+                        "attractor"
+                    ]
+                }
+            ],
+            "topwater": [
+                {
+                    "name": "Large Poppers",
+                    "tags": [
+                        "topwater",
+                        "large",
+                        "popper"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "12wt (Mandatory)",
+            "leader_tippet": "7ft leader with a strong 80-100lb fluorocarbon shock tippet."
+        },
+        "destinations": [
+            "Kosi Bay Mouth / Lakes (iSimangaliso)",
+            "Sodwana Bay (Jesser Point)",
+            "Transkei/Wild Coast"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "Fast-flowing channels and the estuary mouth.",
+                "Deep channels in the lake systems."
+            ]
+        },
+        "pro_tips": [
+            "GTs are attracted by speed and commotion. Use topwater poppers and heavy, fast retrieves."
+        ],
+        "primary_forage": [
+            "General Coastal Baitfish",
+            "Mullet"
+        ],
+        "igfa": {
+            "rod": "12wt (Mandatory)",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Shock tippet of up to 100lb allowed outside of tippet section."
+        }
+    },
+    {
+        "name": "Kingfish (Brassy/Bigeye)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                22,
+                28
+            ],
+            "stress": 30,
+            "slow": 20
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "fast"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Clouser Minnow",
+                    "tags": [
+                        "baitfish",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Sempers",
+                    "tags": [
+                        "baitfish",
+                        "large",
+                        "streamer"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "9-12wt",
+            "leader_tippet": "7ft leader with a 30-50lb class tippet."
+        },
+        "destinations": [
+            "Kosi Bay Mouth / Lakes (iSimangaliso)",
+            "Sodwana Bay (Jesser Point)",
+            "Durban Metropolitan (Harbour / Umhlanga)",
+            "Transkei/Wild Coast"
+        ],
+        "habitat_locators": {
+            "Surf/Coast": [
+                "Rocky headlands, points, and reefs with strong currents."
+            ]
+        },
+        "primary_forage": [
+            "General Coastal Baitfish"
+        ],
+        "igfa": {
+            "rod": "9-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Show less"
+        }
+    },
+    {
+        "name": "Ladyfish (Springer)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                20,
+                26
+            ],
+            "stress": 28,
+            "slow": 18
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "fast"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Small Clouser Minnow #4-2",
+                    "tags": [
+                        "baitfish",
+                        "subsurface"
+                    ]
+                },
+                {
+                    "name": "Salty Bugger",
+                    "tags": [
+                        "baitfish",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "6-8wt",
+            "leader_tippet": "9ft leader with a 15-20lb fluorocarbon tippet."
+        },
+        "destinations": [
+            "KZN Coast",
+            "Mpenjati Estuary (TOCE)",
+            "Garden Route Estuaries"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "Main channels",
+                "Drop-offs",
+                "Mouth of the estuary during a pushing tide."
+            ]
+        },
+        "pro_tips": {
+            "Estuary": [
+                "Springer are famous for their tarpon-like acrobatic jumps. When a fish jumps, you must **'bow to the king'** (point rod tip down) to create slack and prevent the hook from being thrown."
+            ]
+        },
+        "primary_forage": [
+            "General Coastal Baitfish",
+            "Shrimp/Prawns"
+        ],
+        "igfa": {
+            "rod": "6-9wt",
+            "tippet": "Max 12lb (6kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Show less"
+        }
+    },
+    {
+        "name": "Largemouth Yellowfish",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                16,
+                24
+            ],
+            "stress": 28,
+            "slow": 13
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Clouser Minnow",
+                    "tags": [
+                        "baitfish",
+                        "attractor",
+                        "subsurface"
+                    ]
+                },
+                {
+                    "name": "Lefty's Deceiver",
+                    "tags": [
+                        "baitfish",
+                        "streamer"
+                    ]
+                }
+            ],
+            "other": [
+                {
+                    "name": "Woolly Bugger",
+                    "tags": [
+                        "streamer",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "7-9wt",
+            "leader_tippet": "9ft leader tapered to a 10-15lb tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Focus on the heaviest cover and fast runs. Strip aggressively to mimic wounded baitfish."
+                },
+                "Dam/Stillwater": {
+                    "text": "Target structure, steep drop-offs, and retrieve large streamers quickly."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Current seams, drop-offs, and holding spots (3-8ft)"
+            },
+            "Dam/Stillwater": {
+                "optimal": "Around structure (0-10ft)"
+            }
+        },
+        "destinations": [
+            "Vaal River",
+            "Orange River",
+            "Clanwilliam Dam",
+            "Vanderkloof Dam",
+            "Gariep Dam"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Deep pools and the tail-outs of rapids",
+                "Around submerged rocks and dead timber."
+            ],
+            "Dam/Stillwater": [
+                "Deep points and steep banks with structure."
+            ]
+        },
+        "pro_tips": [
+            "Largemouth are apex predators. Ignore traditional small-fly advice; target them with big, dark flies and fast, erratic retrieves."
+        ],
+        "primary_forage": [
+            "Freshwater Baitfish",
+            "Tilapia Fry / Baitfish"
+        ],
+        "retrieves": {
+            "baitfish": {
+                "description": "Fast, erratic strips with short pauses (strip-pause)."
+            },
+            "streamer": {
+                "description": "Moderate to fast retrieve with quick jerks near cover."
+            }
+        },
+        "igfa": {
+            "rod": "8-10wt",
+            "tippet": "Max 16lb (8kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "Large Scale Yellowfish",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                16,
+                24
+            ],
+            "stress": 26,
+            "slow": 13
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "Hotspot PTN #14-18",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Copper John #14-18",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                }
+            ],
+            "dries": [
+                {
+                    "name": "Klinkhamer",
+                    "tags": [
+                        "dry",
+                        "emerger"
+                    ]
+                },
+                {
+                    "name": "CDC Comparadun",
+                    "tags": [
+                        "dry",
+                        "natural"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "4-6wt",
+            "leader_tippet": "12-15ft leader tapered to a 4x-5x tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Similar to Trout and Smallmouth, requires a perfect, drag-free drift with nymphs or small dry flies in broken water."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Slower runs, glides, and tail-outs of pools (2-5ft)"
+            }
+        },
+        "destinations": [
+            "Komati River",
+            "Crocodile River (Lowveld)",
+            "Olifants River",
+            "Kwazulu-Natal Rivers",
+            "Eastern Cape Highlands",
+            "Pongolapoort Dam (Jozini)"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Slower, glassy glides downstream of rapids.",
+                "Deep, stable pools with submerged structure."
+            ],
+            "Dam/Stillwater": [
+                "Shallow flats in the mornings (sight-fishing)."
+            ]
+        },
+        "pro_tips": [
+            "Known for their finicky feeding habits. Focus on the best feeding lanes and keep movement/wading to an absolute minimum. Presentation is everything."
+        ],
+        "primary_forage": [
+            "Mayflies",
+            "Caddis",
+            "Midges",
+            "Terrestrials"
+        ],
+        "retrieves": {
+            "nymph": {
+                "description": "Strict dead-drift is mandatory, focus on line control and strike detection."
+            },
+            "dries": {
+                "description": "Natural float, focusing on the subtle head-and-tail rise."
+            }
+        },
+        "igfa": {
+            "rod": "4-6wt",
+            "tippet": "Max 10lb (5kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "Small Scale Yellowfish",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                16,
+                24
+            ],
+            "stress": 26,
+            "slow": 13
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "Hotspot PTN #14-18",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Copper John #14-18",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                }
+            ],
+            "dries": [
+                {
+                    "name": "Klinkhamer",
+                    "tags": [
+                        "dry",
+                        "emerger"
+                    ]
+                },
+                {
+                    "name": "CDC Comparadun",
+                    "tags": [
+                        "dry",
+                        "natural"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "4-6wt",
+            "leader_tippet": "12-15ft leader tapered to a 4x-5x tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Requires ultra-finesse presentation. Dead drifts with lightweight nymphs are key due to high pressure."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Slower runs, glides, and tail-outs of pools (2-5ft)"
+            }
+        },
+        "destinations": [
+            "Komati River",
+            "Crocodile River (Lowveld)",
+            "Olifants River",
+            "Limpopo River",
+            "Vaal River",
+            "Orange River"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Slower, glassy glides downstream of rapids.",
+                "Shallow, broken water when feeding on terrestrials."
+            ]
+        },
+        "pro_tips": [
+            "Often confused with Large Scale Yellowfish, they require the same finesse. Focus on small insects and long, delicate leaders."
+        ],
+        "primary_forage": [
+            "Mayflies",
+            "Caddis",
+            "Midges",
+            "Terrestrials"
+        ],
+        "retrieves": {
+            "nymph": {
+                "description": "Strict dead-drift is mandatory, focus on line control and strike detection."
+            },
+            "dries": {
+                "description": "Natural float, focusing on the subtle head-and-tail rise."
+            }
+        },
+        "igfa": {
+            "rod": "4-6wt",
+            "tippet": "Max 6lb (3kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "Pickhandle Barracuda / Couta",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                23,
+                29
+            ],
+            "stress": 31,
+            "slow": 21
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Midday"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "fast"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "EP Baitfish",
+                    "tags": [
+                        "baitfish",
+                        "large",
+                        "streamer"
+                    ]
+                },
+                {
+                    "name": "Deceivers",
+                    "tags": [
+                        "baitfish",
+                        "large",
+                        "streamer"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "10-12wt",
+            "leader_tippet": "Short, strong leader with a **MANDATORY 30-45lb wire tippet**."
+        },
+        "destinations": [
+            "Kosi Bay Mouth / Lakes (iSimangaliso)",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)"
+        ],
+        "habitat_locators": {
+            "Surf/Coast": [
+                "Offshore structure (need boat/kayak).",
+                "Fast-flowing channels near estuary mouths."
+            ]
+        },
+        "primary_forage": [
+            "General Coastal Baitfish"
+        ],
+        "igfa": {
+            "rod": "12wt (Mandatory)",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Wire bite tippet prohibited in tippet section for record eligibility."
+        }
+    },
+    {
+        "name": "Rainbow Trout",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                10,
+                18
+            ],
+            "stress": 20,
+            "slow": 8
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Evening",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising",
+            "rebound": "Rising"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "GRHE #16-20",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Pheasant Tail Nymph #16-20",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                }
+            ],
+            "dries": [
+                {
+                    "name": "Para-RAB Emerger",
+                    "tags": [
+                        "dry",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Adams #16-20",
+                    "tags": [
+                        "dry",
+                        "natural"
+                    ]
+                }
+            ],
+            "streamers": [
+                {
+                    "name": "Black Woolly Bugger #8-12",
+                    "tags": [
+                        "streamer",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "3-5wt",
+            "leader_tippet": "9-15ft leader tapered to a 4x-6x tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Use a dry-dropper or indicator rig for nymphing, ensuring a drag-free drift is achieved. For dry flies, focus on presentation over distance."
+                },
+                "Dam/Stillwater": {
+                    "text": "Vary depth with an intermediate or sinking line, or fish a dry/emerger right off the surface."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Oxygenated riffles and tail-outs (1-3ft)",
+                "cold": "The head of deep pools and heavy cover (4ft+)"
+            },
+            "Dam/Stillwater": {
+                "optimal": "Between 2 and 10 feet, depending on thermal layering (thermocline)."
+            }
+        },
+        "destinations": [
+            "Drakensberg Streams",
+            "Dullstroom Dams",
+            "Western Cape Streams",
+            "Eastern Cape Highlands",
+            "KZN Midlands Dams"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Oxygenated riffles, runs, and pocket water.",
+                "The head and tail-outs of pools."
+            ]
+        },
+        "primary_forage": [
+            "Mayflies",
+            "Caddis",
+            "Midges",
+            "Terrestrials"
+        ],
+        "retrieves": {
+            "nymph": {
+                "description": "Perfect dead drift is mandatory for success."
+            },
+            "dries": {
+                "description": "Dead drift, occasionally twitching emergers."
+            },
+            "streamer": {
+                "description": "Slow strips in cold water; faster, more erratic strips in optimal temps."
+            }
+        },
+        "igfa": {
+            "rod": "3-6wt",
+            "tippet": "Max 8lb (4kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "River Snapper (Rock Salmon)",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                22,
+                28
+            ],
+            "stress": 30,
+            "slow": 20
+        },
+        "light": {
+            "prime": [
+                "Evening",
+                "Night"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "slow"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Bulky Dark Streamers",
+                    "tags": [
+                        "streamer",
+                        "dark",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Dark Clouser/Deceiver",
+                    "tags": [
+                        "streamer",
+                        "dark"
+                    ]
+                }
+            ],
+            "topwater": [
+                {
+                    "name": "NYAP (Topwater)",
+                    "tags": [
+                        "topwater",
+                        "popper"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "9-10wt",
+            "leader_tippet": "9ft leader with a 20-30lb class tippet."
+        },
+        "destinations": [
+            "Kosi Bay Mouth / Lakes (iSimangaliso)",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)",
+            "Mpenjati Estuary (TOCE)"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "Middle to Upper estuary structure.",
+                "Around submerged timber, steep eroded banks, and rock piles."
+            ]
+        },
+        "pro_tips": {
+            "Estuary": [
+                "River Snapper are ambush predators. Retrieve must be **extremely slow and deliberate** near cover. Best time is **Dusk to Early Evening (18:30-20:30)**."
+            ]
+        },
+        "primary_forage": [
+            "General Coastal Baitfish",
+            "Shrimp/Prawns"
+        ],
+        "igfa": {
+            "rod": "9-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release."
+        }
+    },
+    {
+        "name": "Smallmouth Yellowfish",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                16,
+                24
+            ],
+            "stress": 28,
+            "slow": 13
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon",
+                "Overcast"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling",
+            "slump": "Rising"
+        },
+        "flies": {
+            "nymphs": [
+                {
+                    "name": "Hotspot PTN #16-18",
+                    "tags": [
+                        "nymph",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Zak Nymph #12-16",
+                    "tags": [
+                        "nymph",
+                        "natural"
+                    ]
+                }
+            ],
+            "dries": [
+                {
+                    "name": "Hopper",
+                    "tags": [
+                        "dry",
+                        "terrestrial"
+                    ]
+                },
+                {
+                    "name": "Klinkhamer",
+                    "tags": [
+                        "dry",
+                        "emerger"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "4-6wt",
+            "leader_tippet": "12-15ft leader tapered to a 4x or 5x tippet.",
+            "presentation": {
+                "River": {
+                    "text": "Long, fine leaders are non-negotiable. Use a long-line Euro or high-stick nymphing technique to manage drag in complex currents. Dry flies should be presented with extreme stealth."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Fast-flowing runs, riffles, and head of pools (2-4ft)",
+                "cold": "Deep runs and seams near the river bottom."
+            }
+        },
+        "destinations": [
+            "Vaal River",
+            "Orange River",
+            "Sterkfontein Dam",
+            "Breede River"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Heads of pools (turbulent water) and the tail-outs (concentrated food).",
+                "Fast-flowing rapids, runs, and riffles."
+            ]
+        },
+        "pro_tips": {
+            "Sterkfontein Dam": [
+                "This is a world-class sight-fishing destination. Walk the banks slowly and get elevated for a better view. It's a hunting game."
+            ]
+        },
+        "primary_forage": [
+            "Mayflies",
+            "Caddis",
+            "Terrestrials"
+        ],
+        "retrieves": {
+            "nymph": {
+                "description": "Strict dead-drift is crucial, especially in high-pressure areas."
+            },
+            "dries": {
+                "description": "Natural float with minimal disturbance; skate a dry fly occasionally in heavy current."
+            }
+        },
+        "igfa": {
+            "rod": "4-6wt",
+            "tippet": "Max 6lb (3kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (FOSAF Mandate)."
+        }
+    },
+    {
+        "name": "Spotted Grunter",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                19,
+                26
+            ],
+            "stress": 28,
+            "slow": 17
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "moderate"
+        },
+        "flies": {
+            "crustaceans": [
+                {
+                    "name": "Flexo Mutineer Crab",
+                    "tags": [
+                        "crab",
+                        "crustacean",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Weighted Prawn/Squid (#6 B10S hook)",
+                    "tags": [
+                        "prawn",
+                        "shrimp",
+                        "natural"
+                    ]
+                },
+                {
+                    "name": "Gotcha",
+                    "tags": [
+                        "shrimp",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "7-9wt",
+            "leader_tippet": "12-15ft leader tapered to a 10-15lb fluorocarbon tippet.",
+            "presentation": {
+                "Estuary": {
+                    "text": "Long leaders and stealth are critical. Present crabs or shrimp patterns directly to tailing fish on sand/mud flats."
+                }
+            }
+        },
+        "depth": {
+            "Estuary": {
+                "optimal": "Shallow water flats (1-3ft) during feeding, or deeper channels (4-8ft) during high slack tide."
+            }
+        },
+        "destinations": [
+            "Garden Route Estuaries",
+            "Mpenjati Estuary (TOCE)",
+            "Wild Coast Estuaries (Mzimvubu / Qora River)",
+            "KZN Coast",
+            "Transkei/Wild Coast"
+        ],
+        "habitat_locators": {
+            "Estuary": [
+                "Shallow sand and mud flats on the incoming tide.",
+                "Look for 'tailing' fish that are actively feeding."
+            ]
+        },
+        "pro_tips": {
+            "Estuary": [
+                "**CONSERVATION ALERT:** This species is maximally exploited. **Mandatory 100% C&R is non-negotiable.** Stealthy approach, long leaders, and careful presentation are non-negotiable for success."
+            ]
+        },
+        "primary_forage": [
+            "Crabs",
+            "Shrimp/Prawns"
+        ],
+        "retrieves": {
+            "crustacean": {
+                "description": "Slow, short pulls to imitate a crawling crab or fleeing shrimp, followed by long pauses."
+            },
+            "baitfish": {
+                "description": "Use if no tailing is observed: erratic, moderate strips in deeper channels."
+            }
+        },
+        "igfa": {
+            "rod": "7-9wt",
+            "tippet": "Max 16lb (8kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release (SA National Conservation Mandate)."
+        }
+    },
+    {
+        "name": "Tigerfish",
+        "type": "Freshwater",
+        "temp": {
+            "optimal": [
+                22,
+                28
+            ],
+            "stress": 32,
+            "slow": 20
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon"
+            ],
+            "avoid": "Midday"
+        },
+        "pressure": {
+            "bite_trigger": "Falling"
+        },
+        "flies": {
+            "baitfish": [
+                {
+                    "name": "Black-and-purple Deceiver",
+                    "tags": [
+                        "streamer",
+                        "attractor",
+                        "high-velocity",
+                        "dark"
+                    ]
+                },
+                {
+                    "name": "Brush Fly",
+                    "tags": [
+                        "streamer",
+                        "attractor"
+                    ]
+                },
+                {
+                    "name": "Clouser Minnow",
+                    "tags": [
+                        "baitfish",
+                        "attractor"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "9-10wt",
+            "leader_tippet": "A short leader with a 20-30lb class tippet and a **mandatory steel wire or piano wire bite tippet** is non-negotiable.",
+            "presentation": {
+                "River": {
+                    "text": "Cast streamers across and down, stripping aggressively to trigger the strike instinct. Focus on current seams and structure."
+                }
+            }
+        },
+        "depth": {
+            "River": {
+                "optimal": "Mid-water column (3-6ft) over drop-offs and structure."
+            }
+        },
+        "destinations": [
+            "Zambezi River",
+            "Komati River",
+            "Pongolapoort Dam (Jozini)",
+            "Kosi Bay Mouth / Lakes (iSimangaliso)"
+        ],
+        "habitat_locators": {
+            "River": [
+                "Drop-offs",
+                "Current seams",
+                "Behind submerged structure like rocks and trees.",
+                "Areas where baitfish are concentrated."
+            ],
+            "Dam/Stillwater": [
+                "Around structure (submerged trees/rock piles) on steep drop-offs",
+                "Near river inlets and the dam wall"
+            ]
+        },
+        "pro_tips": [
+            "A **'strip-strike'** is absolutely critical. Do not lift the rod to set the hook; pull the line tight with a long, firm strip to drive the hook into the tigerfish's hard, bony mouth."
+        ],
+        "primary_forage": [
+            "Freshwater Baitfish"
+        ],
+        "retrieves": {
+            "baitfish": {
+                "description": "Extremely fast, aggressive strips with minimal pause. No finesse required."
+            }
+        },
+        "igfa": {
+            "rod": "9-12wt",
+            "tippet": "Max 20lb (9kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Wire bite tippet prohibited in tippet section for record eligibility."
+        }
+    },
+    {
+        "name": "Three Spotted Pompano",
+        "type": "Saltwater",
+        "temp": {
+            "optimal": [
+                19,
+                26
+            ],
+            "stress": 28,
+            "slow": 17
+        },
+        "light": {
+            "prime": [
+                "Morning",
+                "Afternoon"
+            ]
+        },
+        "pressure": null,
+        "tide": {
+            "moving": [
+                "Moving Current"
+            ]
+        },
+        "movement": {
+            "preferred": "moderate"
+        },
+        "flies": {
+            "crustaceans": [
+                {
+                    "name": "Pompano Charlies",
+                    "tags": [
+                        "crustacean",
+                        "shrimp"
+                    ]
+                },
+                {
+                    "name": "Small weighted shrimp patterns",
+                    "tags": [
+                        "crustacean",
+                        "shrimp"
+                    ]
+                }
+            ],
+            "topwater": [
+                {
+                    "name": "JAM Fly",
+                    "tags": [
+                        "crab",
+                        "crustacean"
+                    ]
+                }
+            ]
+        },
+        "gear": {
+            "rod": "7-9wt",
+            "leader_tippet": "12-15ft leader tapered to a 12-16lb tippet."
+        },
+        "destinations": [
+            "KZN Coast",
+            "Sodwana Bay (Jesser Point)",
+            "Transkei/Wild Coast"
+        ],
+        "habitat_locators": {
+            "Surf/Coast": [
+                "Shallow surf zones and sandy wash areas right on the beach edge.",
+                "They patrol the 'skinny' water looking for crustaceans kicked up by the waves."
+            ]
+        },
+        "primary_forage": [
+            "Crabs",
+            "Shrimp/Prawns"
+        ],
+        "igfa": {
+            "rod": "7-9wt",
+            "tippet": "Max 16lb (8kg) breaking strength",
+            "rules": "Tippet section (equal to or less than class strength) must be **MAXIMUM 15 inches (38.1 cm)** in length. Mandatory Catch & Release."
+        }
+    }
+]
+        </script>
+    
+    <script type="application/json" id="hatchDatabase">
+    {
+    "Drakensberg Streams": {
+        "Mayflies": [
+            1,
+            1,
+            3,
+            3,
+            3,
+            1,
+            1,
+            1,
+            3,
+            3,
+            3,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Midges": [
+            2,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ],
+        "Terrestrials": [
+            3,
+            3,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2
+        ]
+    },
+    "Western Cape Streams": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Midges": [
+            2,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ],
+        "Terrestrials": [
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "Dullstroom Dams": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Midges": [
+            1,
+            1,
+            2,
+            2,
+            2,
+            3,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1
+        ],
+        "Dragonflies/Damsels": [
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2
+        ],
+        "Terrestrials": [
+            3,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            3
+        ]
+    },
+    "Eastern Cape Highlands": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Midges": [
+            2,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ],
+        "Terrestrials": [
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "Vaal River": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            3,
+            3
+        ],
+        "Freshwater Baitfish": [
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ]
+    },
+    "Orange River": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Freshwater Baitfish": [
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ]
+    },
+    "Komati River": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Freshwater Baitfish": [
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            2,
+            2,
+            2
+        ]
+    },
+    "Breede River": {
+        "Mayflies": [
+            1,
+            1,
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            2,
+            1
+        ],
+        "Caddis": [
+            1,
+            1,
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1
+        ],
+        "Terrestrials": [
+            1,
+            1,
+            2,
+            3,
+            3,
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ]
+    }
+}
+    </script>
+    
+    <script type="application/json" id="baitfishDatabase">
+    {
+        "Mpenjati Estuary (TOCE)": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Mullet": [1,1,2,3,2,1,1,2,3,3,2,1], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Kosi Bay Mouth / Lakes (iSimangaliso)": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Mullet": [1,1,2,3,2,1,1,2,3,3,2,1], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Sodwana Bay (Jesser Point)": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Sardines": [1,2,3,3,2,1,1,1,2,3,3,2], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Durban Metropolitan (Harbour / Umhlanga)": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Mullet": [1,1,2,3,2,1,1,2,3,3,2,1], "Sardines": [1,2,3,3,2,1,1,1,2,3,3,2]},
+        "Wild Coast Estuaries (Mzimvubu / Qora River)": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Mullet": [1,1,2,3,2,1,1,2,3,3,2,1], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Garden Route Estuaries": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Mullet": [1,1,2,3,2,1,1,2,3,3,2,1], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Western Cape Coast": {"General Coastal Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Sardines": [1,2,3,3,2,1,1,1,2,3,3,2], "Shrimp/Prawns": [2,2,2,3,3,2,2,2,2,3,2,2], "Crabs": [1,2,2,3,3,2,1,1,2,2,1,1]},
+        "Pongolapoort Dam (Jozini)": {"Freshwater Baitfish": [2,2,2,3,3,2,2,2,3,3,2,2], "Tilapia Fry / Baitfish": [1,1,2,3,3,2,1,1,2,3,3,2]}
+    }
+    </script>
+
+        <script type="module" src="/src/main.js"></script>
+</body>
+</html>
